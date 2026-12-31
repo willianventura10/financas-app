@@ -317,51 +317,68 @@ export function objetivosNoHistorico(h: Historico): string[] {
 }
 
 export interface LinhaHistorico extends Historico {
-  total: number
-  /** Total − total do mês anterior − aporte + saídas; null no primeiro mês. */
+  /** null quando o fechamento só tem aporte e saídas. */
+  total: number | null
+  /** Total − último total conhecido − aportes + saídas desde ele; null sem total ou sem total anterior. */
   rendimento: number | null
+  /** Mês do último total conhecido, de onde parte o rendimento. */
+  rendimentoDesde: string | null
   /** Convexo ÷ patrimônio sem os objetivos que não contam para o convexo. */
   pctConvexo: number | null
 }
 
 export function linhasDoHistorico(historico: Historico[]): LinhaHistorico[] {
   const ordenado = [...historico].sort((a, b) => a.mes.localeCompare(b.mes))
-  const total = (h: Historico) =>
+  const daFoto = (h: Historico) =>
     soma(objetivosNoHistorico(h).map((nome) => valorNoHistorico(h, nome))) + h.convexo + h.aAlocar
-  const base = (h: Historico) => total(h) - (h.caixas ? (h.foraDoConvexo ?? 0) : (h.carro ?? 0))
-  return ordenado.map((h, i) => ({
-    ...h,
-    total: total(h),
-    rendimento: i === 0 ? null : total(h) - total(ordenado[i - 1]) - h.aporte + h.saidas,
-    pctConvexo: base(h) === 0 ? null : h.convexo / base(h),
-  }))
+  let anterior: { mes: string; total: number } | null = null
+  let entrou = 0 // aportes − saídas desde o último total conhecido
+  return ordenado.map((h) => {
+    const total = h.patrimonio === undefined ? daFoto(h) : h.patrimonio
+    const base = h.patrimonio === undefined ? daFoto(h) - (h.caixas ? (h.foraDoConvexo ?? 0) : (h.carro ?? 0)) : 0
+    entrou += h.aporte - h.saidas
+    const linha: LinhaHistorico = {
+      ...h,
+      total,
+      rendimento: total === null || !anterior ? null : total - anterior.total - entrou,
+      rendimentoDesde: anterior?.mes ?? null,
+      pctConvexo: base === 0 ? null : h.convexo / base,
+    }
+    if (total !== null) {
+      anterior = { mes: h.mes, total }
+      entrou = 0
+    }
+    return linha
+  })
 }
 
 export interface ResumoAnoHistorico {
-  /** Total do último fechamento do ano anterior; sem ele, o do primeiro fechamento do ano. */
-  inicio: number
-  /** Mês do fechamento usado como início: dezembro do ano anterior ou o primeiro mês fechado do ano. */
-  inicioEm: string
-  fim: number
+  /** Último total conhecido antes do ano; sem ele, o primeiro do ano. null se o ano não tem total. */
+  inicio: number | null
+  /** Mês do total usado como início: dezembro do ano anterior ou o primeiro mês do ano com total. */
+  inicioEm: string | null
+  fim: number | null
+  fimEm: string | null
   aporte: number
   saidas: number
-  /** Soma dos rendimentos estimados dos meses do ano que têm mês anterior. */
-  rendimento: number
+  /** Meses do ano com total conhecido. */
   meses: number
 }
 
 export function resumoDoAnoHistorico(linhas: LinhaHistorico[], ano: string): ResumoAnoHistorico | null {
   const doAno = linhas.filter((h) => h.mes.startsWith(ano))
   if (doAno.length === 0) return null
-  const anterior = linhas.filter((h) => h.mes < `${ano}-01`).at(-1)
+  const comTotal = doAno.filter((h) => h.total !== null)
+  const inicio = linhas.filter((h) => h.mes < `${ano}-01` && h.total !== null).at(-1) ?? comTotal[0]
+  const fim = comTotal.at(-1)
   return {
-    inicio: (anterior ?? doAno[0]).total,
-    inicioEm: (anterior ?? doAno[0]).mes,
-    fim: doAno[doAno.length - 1].total,
+    inicio: inicio?.total ?? null,
+    inicioEm: inicio?.mes ?? null,
+    fim: fim?.total ?? null,
+    fimEm: fim?.mes ?? null,
     aporte: soma(doAno.map((h) => h.aporte)),
     saidas: soma(doAno.map((h) => h.saidas)),
-    rendimento: soma(doAno.map((h) => h.rendimento ?? 0)),
-    meses: doAno.length,
+    meses: comTotal.length,
   }
 }
 
@@ -377,6 +394,11 @@ export function fotoDoMes(p: Painel, mes: string, aporte: number, saidas: number
     aporte,
     saidas,
   }
+}
+
+/** Fechamento digitado, para meses em que não há foto das caixas. */
+export function fechamentoDigitado(mes: string, patrimonio: number | null, aporte: number, saidas: number): Historico {
+  return { mes, caixas: {}, foraDoConvexo: 0, convexo: 0, aAlocar: 0, patrimonio, aporte, saidas }
 }
 
 /** Cor do aviso, pelas mesmas palavras que a planilha usava na formatação. */

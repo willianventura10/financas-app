@@ -322,6 +322,7 @@ function Principal({ usuario, acesso }: { usuario: User | null; acesso: Acesso }
               posicoes={posicoes}
               operacoes={operacoes}
               historico={historico}
+              meses={meses}
               config={config}
               mes={mes}
               aoGravar={gravar}

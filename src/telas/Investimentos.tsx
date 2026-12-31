@@ -1,11 +1,13 @@
 import { useState, type FormEvent } from 'react'
 import { CampoValor, Composicao, Resultado, Status } from '../componentes'
-import type { Config, Historico, Operacao, ParametrosInvest, Posicao } from '../dados/tipos'
-import { dataBr, hoje, nomeDoMes } from '../lib/datas'
+import type { Config, Historico, MesDoc, Operacao, ParametrosInvest, Posicao } from '../dados/tipos'
+import { rendaDoAno } from '../lib/calculos'
+import { dataBr, hoje, mesDe, nomeDoMes, somarMes } from '../lib/datas'
 import { lerCentavos, numero, porcento, precoMedio, reais } from '../lib/dinheiro'
 import {
   alertaDeVencimento,
   diasAte,
+  fechamentoDigitado,
   fotoDoMes,
   linhasDoHistorico,
   resumoDoAnoHistorico,
@@ -25,6 +27,7 @@ interface Props {
   posicoes: Posicao[]
   operacoes: Operacao[]
   historico: Historico[]
+  meses: MesDoc[]
   config: Config | null
   mes: string
   aoGravar: (caminho: string, dados: object) => void
@@ -506,7 +509,10 @@ function VisaoCompras({ operacoes, posicoes, config, mes, aoGravar, aoExcluir }:
   )
 }
 
-function VisaoHistorico({ historico, mes, p, aoGravar }: Props & { p: Painel }) {
+/** De onde vem o patrimônio do fechamento. */
+type Origem = 'saldos' | 'manter' | 'digitar'
+
+function VisaoHistorico({ historico, meses, mes, p, aoGravar }: Props & { p: Painel }) {
   const linhas = linhasDoHistorico(historico)
   const ano = mes.slice(0, 4)
   const doAno = linhas.filter((h) => h.mes.startsWith(ano))
@@ -515,20 +521,47 @@ function VisaoHistorico({ historico, mes, p, aoGravar }: Props & { p: Painel }) 
   const doMes = historico.find((h) => h.mes === mes)
   const [aporte, setAporte] = useState<number | null>(doMes?.aporte ?? null)
   const [saidas, setSaidas] = useState<number | null>(doMes?.saidas ?? null)
+  const [patrimonio, setPatrimonio] = useState<number | null>(doMes?.patrimonio ?? null)
+  const temFoto = !!doMes && doMes.patrimonio === undefined
+  // Os saldos de Posições são os de hoje: só servem de padrão para o mês atual e o anterior.
+  const [origem, setOrigem] = useState<Origem>(
+    doMes && !temFoto ? 'digitar' : mes >= somarMes(mesDe(hoje()), -1) ? 'saldos' : temFoto ? 'manter' : 'digitar',
+  )
+  const renda = rendaDoAno(meses, ano)
+
+  function fechar() {
+    const [a, s] = [aporte ?? 0, saidas ?? 0]
+    aoGravar(
+      `historico/${mes}`,
+      origem === 'saldos' ? fotoDoMes(p, mes, a, s)
+      : origem === 'manter' ? { ...doMes, aporte: a, saidas: s }
+      : fechamentoDigitado(mes, patrimonio, a, s),
+    )
+  }
 
   return (
     <>
       <section className="bloco sem-linha">
         <h2>Fechar {nomeDoMes(mes)}</h2>
-        <p>Grava a foto das caixas com os saldos atuais de Posições. Atualize os saldos antes de fechar.</p>
+        <label className="campo">
+          Patrimônio do mês
+          <select value={origem} onChange={(e) => setOrigem(e.target.value as Origem)}>
+            <option value="saldos">Usar os saldos atuais de Posições</option>
+            {temFoto && <option value="manter">Manter os saldos já gravados neste mês</option>}
+            <option value="digitar">Digitar o total daquele mês</option>
+          </select>
+        </label>
+        <p className="apoio">
+          {origem === 'saldos' && 'Grava a foto das caixas com os saldos de hoje. Atualize os saldos antes de fechar.'}
+          {origem === 'manter' && 'Muda só o aporte e as saídas.'}
+          {origem === 'digitar' && 'Para meses antigos. Se só souber o aporte, deixe o patrimônio vazio: o aporte entra na soma do ano.'}
+        </p>
         <div className="grade">
+          {origem === 'digitar' && <CampoValor rotulo="Patrimônio no fim do mês" valor={patrimonio} aoMudar={setPatrimonio} />}
           <CampoValor rotulo="Aporte do mês" valor={aporte} aoMudar={setAporte} />
           <CampoValor rotulo="Saídas do mês" valor={saidas} aoMudar={setSaidas} ajuda="Dinheiro gasto dos investimentos." />
         </div>
-        <button
-          className="primario"
-          onClick={() => aoGravar(`historico/${mes}`, fotoDoMes(p, mes, aporte ?? 0, saidas ?? 0))}
-        >
+        <button className="primario" onClick={fechar}>
           {doMes ? 'Refazer o fechamento' : 'Fechar o mês'}
         </button>
       </section>
@@ -537,25 +570,31 @@ function VisaoHistorico({ historico, mes, p, aoGravar }: Props & { p: Painel }) 
         <h2>Evolução por caixa em {ano}</h2>
         {doAnoResumo ? (
           <>
-            {doAnoResumo.inicioEm.startsWith(ano) ? (
+            {doAnoResumo.inicioEm?.startsWith(ano) ? (
               doAnoResumo.meses > 1 && (
                 <Resultado rotulo={`Patrimônio no primeiro fechamento, ${nomeDoMes(doAnoResumo.inicioEm)}`} valor={doAnoResumo.inicio} />
               )
             ) : (
               <Resultado rotulo="Patrimônio no início do ano" valor={doAnoResumo.inicio} />
             )}
-            <Resultado
-              rotulo={`Patrimônio no último fechamento, ${nomeDoMes(doAno[doAno.length - 1].mes)}`}
-              valor={doAnoResumo.fim}
-              forte
-            />
+            {doAnoResumo.fimEm && (
+              <Resultado rotulo={`Patrimônio no último fechamento, ${nomeDoMes(doAnoResumo.fimEm)}`} valor={doAnoResumo.fim} forte />
+            )}
+            {doAnoResumo.inicio !== null && doAnoResumo.fim !== null && doAnoResumo.inicioEm !== doAnoResumo.fimEm && (
+              <Resultado rotulo="Avanço do patrimônio no ano" valor={doAnoResumo.fim - doAnoResumo.inicio} />
+            )}
+            {renda > 0 && <Resultado rotulo="Renda total do ano, CVM e extra" valor={renda} />}
             <Resultado rotulo="Aportes do ano" valor={doAnoResumo.aporte} />
+            {renda > 0 && (
+              <p className="resultado">
+                <span>Aportes sobre a renda do ano</span>
+                <span className="num">{porcento(doAnoResumo.aporte / renda)}</span>
+              </p>
+            )}
             <Resultado rotulo="Saídas do ano" valor={doAnoResumo.saidas} />
-            <Resultado rotulo="Rendimento estimado do ano" valor={doAnoResumo.rendimento} />
-            {doAnoResumo.inicioEm.startsWith(ano) && (
+            {doAnoResumo.inicioEm?.startsWith(ano) && (
               <p className="apoio">
-                Sem fechamento de dezembro de {Number(ano) - 1}, o ano começa a contar do primeiro mês fechado, e o
-                rendimento desse primeiro mês não entra.
+                Sem fechamento de dezembro de {Number(ano) - 1}, o ano começa a contar do primeiro mês fechado.
               </p>
             )}
           </>
@@ -572,18 +611,24 @@ function VisaoHistorico({ historico, mes, p, aoGravar }: Props & { p: Painel }) 
             <li key={h.mes}>
               <div className="linha-razao">
                 <span className="mes-historico">{nomeDoMes(h.mes)}</span>
-                <span className="num">{reais(h.total)}</span>
+                <span className="num">{h.total === null ? 'só aporte' : reais(h.total)}</span>
               </div>
-              <Composicao
-                partes={[
-                  ...objetivosNoHistorico(h).map((nome) => ({ nome, valor: valorNoHistorico(h, nome) })),
-                  { nome: 'Convexo', valor: h.convexo },
-                  { nome: 'A alocar', valor: h.aAlocar },
-                ]}
-              />
+              {h.patrimonio === undefined && (
+                <Composicao
+                  partes={[
+                    ...objetivosNoHistorico(h).map((nome) => ({ nome, valor: valorNoHistorico(h, nome) })),
+                    { nome: 'Convexo', valor: h.convexo },
+                    { nome: 'A alocar', valor: h.aAlocar },
+                  ]}
+                />
+              )}
               <p className="apoio">
-                Aporte {numero(h.aporte)}, saídas {numero(h.saidas)}, rendimento estimado{' '}
-                {h.rendimento === null ? 'sem mês anterior' : numero(h.rendimento)}
+                Aporte {numero(h.aporte)}, saídas {numero(h.saidas)}
+                {h.total !== null &&
+                  `, rendimento estimado ${h.rendimento === null ? 'sem mês anterior' : numero(h.rendimento)}`}
+                {h.rendimento !== null &&
+                  h.rendimentoDesde !== somarMes(h.mes, -1) &&
+                  ` desde ${nomeDoMes(h.rendimentoDesde!)}`}
                 {h.pctConvexo !== null && `, convexo em ${porcento(h.pctConvexo)} da base do patrimônio`}.
               </p>
               {h.obs && <p className="apoio">{h.obs}</p>}

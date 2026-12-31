@@ -3,6 +3,7 @@ import type { Operacao, ParametrosInvest, Posicao } from '../dados/tipos'
 import {
   alertaDeVencimento,
   caixasDe,
+  fechamentoDigitado,
   fotoDoMes,
   linhasDoHistorico,
   painel,
@@ -294,13 +295,34 @@ describe('resumo do ano no histórico', () => {
     fechamento('2027-02', 160000, 10000),
   ])
 
-  it('parte do último fechamento do ano anterior e soma aportes, saídas e rendimentos do ano', () => {
-    // Janeiro: 150 − 130 − 10 + 5 = 15; fevereiro: 160 − 150 − 10 = 0.
-    expect(resumoDoAnoHistorico(linhas, '2027')).toEqual({ inicio: 130000, inicioEm: '2026-12', fim: 160000, aporte: 20000, saidas: 5000, rendimento: 15000, meses: 2 })
+  it('parte do último fechamento do ano anterior e soma aportes e saídas do ano', () => {
+    expect(resumoDoAnoHistorico(linhas, '2027')).toEqual({ inicio: 130000, inicioEm: '2026-12', fim: 160000, fimEm: '2027-02', aporte: 20000, saidas: 5000, meses: 2 })
   })
 
   it('sem ano anterior, parte do primeiro fechamento; sem fechamento no ano, não há resumo', () => {
-    expect(resumoDoAnoHistorico(linhas, '2026')).toMatchObject({ inicio: 100000, inicioEm: '2026-11', fim: 130000, rendimento: 10000 })
+    expect(resumoDoAnoHistorico(linhas, '2026')).toMatchObject({ inicio: 100000, inicioEm: '2026-11', fim: 130000 })
     expect(resumoDoAnoHistorico(linhas, '2025')).toBeNull()
+  })
+
+  it('usa o total digitado e soma os aportes dos meses sem patrimônio', () => {
+    const l = linhasDoHistorico([
+      fechamentoDigitado('2025-12', 100000, 90000, 0),
+      fechamentoDigitado('2026-01', null, 10000, 0),
+      fechamentoDigitado('2026-02', null, 20000, 5000),
+      fechamento('2026-03', 140000, 10000),
+      fechamento('2026-04', 152000, 10000),
+    ])
+    expect(l.map((h) => h.total)).toEqual([100000, null, null, 140000, 152000])
+    // Março: 140 − 100 − (10 + 20 − 5 + 10) = 5, desde dezembro; abril: 152 − 140 − 10 = 2.
+    expect(l.map((h) => h.rendimento)).toEqual([null, null, null, 5000, 2000])
+    expect(l[3].rendimentoDesde).toBe('2025-12')
+    expect(l[0].pctConvexo).toBeNull()
+    expect(resumoDoAnoHistorico(l, '2026')).toEqual({ inicio: 100000, inicioEm: '2025-12', fim: 152000, fimEm: '2026-04', aporte: 50000, saidas: 5000, meses: 2 })
+    expect(resumoDoAnoHistorico(l, '2025')).toMatchObject({ inicio: 100000, fim: 100000, aporte: 90000, meses: 1 })
+  })
+
+  it('ano só com aportes fica sem patrimônio', () => {
+    const l = linhasDoHistorico([fechamentoDigitado('2025-05', null, 10000, 0)])
+    expect(resumoDoAnoHistorico(l, '2025')).toMatchObject({ inicio: null, fim: null, aporte: 10000, meses: 0 })
   })
 })

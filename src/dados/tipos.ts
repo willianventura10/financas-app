@@ -158,6 +158,11 @@ export interface Historico {
   aAlocar: number
   aporte: number
   saidas: number
+  /**
+   * Só nos fechamentos digitados, sem foto das caixas (meses antigos): o total do mês,
+   * ou null quando só o aporte e as saídas são conhecidos.
+   */
+  patrimonio?: number | null
   obs?: string
 }
 

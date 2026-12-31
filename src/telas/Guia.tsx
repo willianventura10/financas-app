@@ -219,7 +219,9 @@ const GUIA: Capitulo[] = [
         titulo: 'Fechar o mês',
         texto: [
           'Em Investimentos › Histórico, informe o aporte e as saídas do mês e toque em "Fechar o mês". O app guarda uma foto das caixas naquele momento.',
-          'Se algo mudou, use "Refazer o fechamento". A evolução por caixa mostra os meses fechados do ano selecionado no topo, com um resumo do ano: patrimônio no início e no último fechamento, aportes, saídas e rendimento estimado.',
+          'Se algo mudou, use "Refazer o fechamento". A evolução por caixa mostra os meses fechados do ano selecionado no topo, com um resumo do ano: patrimônio no início e no último fechamento, avanço, renda total (CVM e extra), aportes, quanto eles são da renda e saídas.',
+          'Os saldos de Posições são sempre os de hoje. Para um mês antigo, em "Patrimônio do mês" escolha "Digitar o total daquele mês". Se só souber o aporte, deixe o patrimônio vazio: o aporte entra na soma do ano e o mês não atrapalha o rendimento.',
+          'Para corrigir só o aporte ou as saídas de um mês já fechado, escolha "Manter os saldos já gravados neste mês".',
           'Os fechamentos de outros anos continuam guardados: troque o ano no topo para vê-los.',
           'Se o mês anterior ficar sem fechamento, o Início avisa em "Pede atenção".',
         ],

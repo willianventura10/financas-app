@@ -159,6 +159,11 @@ export interface ResumoAno {
 /**
  * Resumo do ano. "mesAtual" ("AAAA-MM") define os meses fechados: são os anteriores a ele.
  */
+/** CVM + Extra de todos os meses do ano. */
+export function rendaDoAno(meses: MesDoc[], ano: string): number {
+  return soma(meses.filter((m) => m.mes.startsWith(ano)).map((m) => (m.cvm ?? 0) + m.extra))
+}
+
 export function resumoDoAno(
   ano: string,
   itensDoAno: Lancamento[],
@@ -211,7 +216,7 @@ export function resumoDoAno(
     },
     destinacoes,
     destinado: { porMes: destinado, acumulado: soma(destinado) },
-    renda: soma(doAno.map((m) => (m.cvm ?? 0) + m.extra)),
+    renda: rendaDoAno(meses, ano),
     rendaPrevista: config.rendaPrevistaMensal * 12,
     poupado: soma(doAno.map((m) => m.poupado)),
   }

@@ -1,4 +1,4 @@
-# Especificação do app Finanças (versão 1.13.0)
+# Especificação do app Finanças (versão 1.14.0)
 
 > **Para quem vai ler (pessoa ou LLM).** Este documento descreve o app inteiro com detalhe suficiente para recriá-lo: as tecnologias, o formato dos dados, as regras de cálculo, as telas, os botões e o visual. Ele foi escrito para ser usado junto com um backup do app (`financas-backup-AAAA-MM-DD.json`, baixado em Mais › Dados). O backup traz os dados; este documento explica o que cada campo significa e o que fazer com ele.
 >
@@ -259,6 +259,7 @@ Objetivos legados (quando `objetivos` não existe): `[{id:"reserva", nome:"Reser
 | `reserva`, `carro`, `ape` | centavos | **Formato antigo** (sem `caixas`): três objetivos fixos; o "fora do convexo" era `carro` |
 | `convexo`, `aAlocar` | centavos | Saldos dessas duas caixas |
 | `aporte`, `saidas` | centavos | Aporte e saídas do mês, informados no fechamento |
+| `patrimonio` | centavos, `null` ou ausente | Ausente = fechamento com foto das caixas. Presente = fechamento digitado (caixas vazias e saldos 0): o total do mês, ou `null` quando só o aporte e as saídas são conhecidos |
 | `obs` | texto ou ausente | |
 
 #### `listas/{id}` — listas de apoio
@@ -440,15 +441,15 @@ Considera só compras e vendas (proventos não mexem em cotas nem preço médio)
 
 ### 6.5 Histórico (fechamentos)
 
-- **Fechar o mês** grava `historico/{mes}` com a foto atual (`fotoDoMes`): `caixas` = saldo de cada objetivo pelo nome, `foraDoConvexo` = total − base do convexo, `convexo`, `aAlocar`, e o `aporte` e `saidas` digitados. Se o mês já está fechado, o botão vira "Refazer o fechamento" (substitui).
-- **Total de um fechamento** = Σ objetivos + convexo + aAlocar (no formato antigo, os objetivos são `reserva`, `carro`, `ape`).
-- **Rendimento estimado** de um mês = total − total do fechamento anterior − aporte + saídas (sem valor no primeiro fechamento).
-- **% do convexo** = convexo ÷ (total − foraDoConvexo); no formato antigo, total − carro.
-- **Resumo do ano** (`resumoDoAnoHistorico`): início = total do último fechamento **antes** de janeiro do ano; se não houver, o do primeiro fechamento do ano. Fim = último fechamento do ano. Aportes, saídas e rendimento = somas do ano. Rótulos:
+- **Fechar o mês** grava `historico/{mes}` com a foto atual (`fotoDoMes`): `caixas` = saldo de cada objetivo pelo nome, `foraDoConvexo` = total − base do convexo, `convexo`, `aAlocar`, e o `aporte` e `saidas` digitados. O campo "Patrimônio do mês" escolhe a origem: "Usar os saldos atuais de Posições" (a foto; padrão do mês atual e do anterior), "Manter os saldos já gravados neste mês" (só quando já há foto; muda apenas aporte e saídas; padrão dos meses mais antigos com foto) ou "Digitar o total daquele mês" (grava `patrimonio`, que pode ficar vazio; padrão dos demais meses antigos). Se o mês já está fechado, o botão vira "Refazer o fechamento" (substitui).
+- **Total de um fechamento** = Σ objetivos + convexo + aAlocar (no formato antigo, os objetivos são `reserva`, `carro`, `ape`). Com `patrimonio` presente, o total é ele; `null` = sem total.
+- **Rendimento estimado** de um mês com total = total − último total conhecido − aportes + saídas, somando os aportes e saídas de todos os meses desde aquele total. Sem valor no primeiro total e nos meses sem total. Se o último total não é do mês imediatamente anterior, a tela acrescenta "desde {mês}".
+- **% do convexo** = convexo ÷ (total − foraDoConvexo); no formato antigo, total − carro. Sem valor nos fechamentos digitados.
+- **Resumo do ano** (`resumoDoAnoHistorico`): início = total do último fechamento **antes** de janeiro do ano; se não houver, o do primeiro fechamento do ano. Fim = último fechamento do ano. Só contam fechamentos com total. Aportes e saídas = somas de todos os meses do ano. Também mostra "Avanço do patrimônio no ano" (fim − início), "Renda total do ano, CVM e extra" (Σ `cvm` + `extra` de `meses`) e "Aportes sobre a renda do ano" (aportes ÷ renda, em %); as duas linhas de renda somem quando a renda do ano é 0. Rótulos:
   - início vindo do ano anterior → "Patrimônio no início do ano";
-  - início no próprio ano → "Patrimônio no primeiro fechamento, {mês}" (só se houver mais de 1 mês fechado) e a nota "Sem fechamento de dezembro de {ano−1}, o ano começa a contar do primeiro mês fechado, e o rendimento desse primeiro mês não entra.";
+  - início no próprio ano → "Patrimônio no primeiro fechamento, {mês}" (só se houver mais de 1 mês fechado) e a nota "Sem fechamento de dezembro de {ano−1}, o ano começa a contar do primeiro mês fechado.";
   - fim → "Patrimônio no último fechamento, {mês}".
-- Lista dos fechamentos do ano (mais recente primeiro): mês, total, barra de composição por caixa, "Aporte X, saídas Y, rendimento estimado Z, convexo em W% da base do patrimônio."
+- Lista dos fechamentos do ano (mais recente primeiro): mês, total, barra de composição por caixa, "Aporte X, saídas Y, rendimento estimado Z, convexo em W% da base do patrimônio." Fechamento digitado não tem barra; sem total, mostra "só aporte" no lugar do valor.
 - Mudar os objetivos não altera fechamentos já gravados.
 
 ---
@@ -601,7 +602,7 @@ Abas: **Painel | Posições | Compras | Histórico | IR**.
 - **Painel**: "Patrimônio total" (valor grande) + "Base do convexo, sem Carro: R$ X"; "Pede atenção" (vencimentos e posição sem caixa); "Composição do patrimônio" (barra única segmentada por caixa + legenda com valor e %); "Caixas e metas" (cada caixa: valor, barra de progresso, "X% da meta de R$ Y, faltam R$ Z", etiqueta de status); "Lado convexo" ("Convexo na base do patrimônio", "{ATIVO} dentro do convexo", com "Atual X%, alvo Y%" e status; "Fora da proporção" se houver); "Exposição por instituição" (valor, "Com FGC R$ X, folga de R$ Y" ou "Sem cobertura do FGC", status; nota "Tesouro, ETFs e ações não têm FGC. O Tesouro é garantido pelo governo."); "Sugestão para o aporte do mês" (campos Aporte novo — ajuda "Deixe vazio se o dinheiro já está em A alocar." — e "Preço de {ATIVO}"; resultados: Total a distribuir, Lado convexo, "{ATIVO}, N cotas", cada objetivo).
 - **Posições**: "Total aplicado"; lista (ordem por `ordem`): nome em negrito, % do total, "instituição, caixa[, vence em dd/mm/aaaa (N dias)]", campo "Valor atual" editável na própria lista, alerta de vencimento, botões Editar e Excluir; botão "Nova posição". Editor (folha "Nova posição"/"Alterar posição"): Investimento (nome), Instituição, Classe, Caixa e Liquidez (listas de opções; a nova posição começa com a primeira de cada), Valor atual, Rentabilidade, Vencimento, "Coberto pelo FGC", Observação; erro "Preencha o nome e o valor atual."; Excluir no editor. Excluir uma posição não apaga operações nem fechamentos.
 - **Compras**: 6.4. Nota no topo: "Regra da CVM: vender só 30 dias depois da última compra do mesmo ativo, salvo queda de 10% ou mais, ou despesa urgente. Guarde as notas de corretagem."
-- **Histórico**: "Fechar {mês}" com texto "Grava a foto das caixas com os saldos atuais de Posições. Atualize os saldos antes de fechar.", campos "Aporte do mês" e "Saídas do mês" (ajuda "Dinheiro gasto dos investimentos."), botão "Fechar o mês"/"Refazer o fechamento"; "Evolução por caixa em {ano}" (6.5).
+- **Histórico**: "Fechar {mês}" com a escolha "Patrimônio do mês" (6.5), campos "Patrimônio no fim do mês" (só ao digitar), "Aporte do mês" e "Saídas do mês" (ajuda "Dinheiro gasto dos investimentos."), botão "Fechar o mês"/"Refazer o fechamento"; "Evolução por caixa em {ano}" (6.5).
 - **IR**: seção 7.
 
 ### 10.6 Mais
@@ -709,7 +710,7 @@ Arquivo `financas-AAAA-MM-DD.xlsx`, cabeçalhos em negrito, valores em reais com
 - **Meses**: Mês, CVM, Extra, Social, Cartão Elis, Poupado, Poup. viagem, Fatura do cartão.
 - **Posições**: Investimento, Instituição, Classe, Caixa, Valor atual, Rentabilidade, Vencimento, Liquidez, FGC (Sim/Não), Observação — pela ordem.
 - **Compras e vendas**: Data, Ativo, Operação (Compra/Venda/Dividendo/JCP), Quantidade, Total, Observação.
-- **Histórico**: Mês, uma coluna por objetivo que aparece em algum fechamento, Convexo, A alocar, Aporte, Saídas.
+- **Histórico**: Mês, uma coluna por objetivo que aparece em algum fechamento, Convexo, A alocar, Patrimônio, Aporte, Saídas.
 
 ---
 

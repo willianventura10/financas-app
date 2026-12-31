@@ -18,6 +18,9 @@ import { Mais } from './telas/Mais'
 
 type Aba = 'inicio' | 'gastos' | 'invest' | 'mais'
 
+/** O que as setas do topo trocam na tela aberta. Telas que não dependem do período ficam sem elas. */
+export type Periodo = 'mes' | 'ano' | 'nenhum'
+
 const CHAVE_OCULTO = 'financas-ocultar'
 function lerOculto(): boolean {
   try {
@@ -68,6 +71,7 @@ function Principal({ usuario, acesso }: { usuario: User | null; acesso: Acesso }
   const repo = useMemo(() => (firebase && dono ? criarRepoFirestore(firebase.db, dono) : criarRepoLocal()), [dono])
 
   const [aba, setAba] = useState<Aba>('inicio')
+  const [periodo, setPeriodo] = useState<Periodo>('mes') // informado pela aba aberta; o Início é sempre por mês
   const [mes, setMes] = useState(() => mesDe(hoje()))
   const [itensDoAno, setItensDoAno] = useState<Lancamento[] | null>(null)
   const [estado, setEstado] = useState<EstadoSync>({ pendente: false, doCache: false })
@@ -229,6 +233,8 @@ function Principal({ usuario, acesso }: { usuario: User | null; acesso: Acesso }
     { id: 'invest', nome: 'Investimentos', icone: 'M4 19h16M7 16v-5M12 16V6M17 16v-8' },
     { id: 'mais', nome: 'Mais', icone: 'M5 12h.01M12 12h.01M19 12h.01' },
   ]
+  const troca = aba === 'inicio' ? 'mes' : periodo
+  const passo = troca === 'ano' ? 12 : 1
   const botaoAba = (a: (typeof abas)[number]) => (
     <button key={a.id} className="aba" aria-current={aba === a.id ? 'page' : undefined} onClick={() => setAba(a.id)}>
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -256,15 +262,21 @@ function Principal({ usuario, acesso }: { usuario: User | null; acesso: Acesso }
 
       <div className="conteudo">
         <header className="topo">
-          <div className="seletor-mes">
-            <button aria-label="Mês anterior" onClick={() => setMes(somarMes(mes, -1))}>
-              ‹
-            </button>
-            <h1>{nomeDoMes(mes)}</h1>
-            <button aria-label="Mês seguinte" onClick={() => setMes(somarMes(mes, 1))}>
-              ›
-            </button>
-          </div>
+          {troca === 'nenhum' ? (
+            <div className="seletor-mes sem-periodo">
+              <h1>{abas.find((a) => a.id === aba)!.nome}</h1>
+            </div>
+          ) : (
+            <div className="seletor-mes">
+              <button aria-label={troca === 'ano' ? 'Ano anterior' : 'Mês anterior'} onClick={() => setMes(somarMes(mes, -passo))}>
+                ‹
+              </button>
+              <h1>{troca === 'ano' ? ano : nomeDoMes(mes)}</h1>
+              <button aria-label={troca === 'ano' ? 'Ano seguinte' : 'Mês seguinte'} onClick={() => setMes(somarMes(mes, passo))}>
+                ›
+              </button>
+            </div>
+          )}
           <div className="acoes-topo">
             <button
               aria-label={oculto ? 'Mostrar os valores' : 'Ocultar os valores'}
@@ -315,6 +327,7 @@ function Principal({ usuario, acesso }: { usuario: User | null; acesso: Acesso }
               aoAbrir={consulta ? () => {} : setEditor}
               aoGravarMes={(m) => gravar(`meses/${m.mes}`, m)}
               aoLancarCartao={lancarCartao}
+              aoPeriodo={setPeriodo}
             />
           )}
           {aba === 'invest' && (
@@ -327,6 +340,7 @@ function Principal({ usuario, acesso }: { usuario: User | null; acesso: Acesso }
               mes={mes}
               aoGravar={gravar}
               aoExcluir={excluir}
+              aoPeriodo={setPeriodo}
             />
           )}
           {aba === 'mais' && (
@@ -343,6 +357,7 @@ function Principal({ usuario, acesso }: { usuario: User | null; acesso: Acesso }
               config={config}
               listas={listas}
               aoLerTudo={() => repo.lerTudo()}
+              aoPeriodo={setPeriodo}
             />
           )}
         </main>

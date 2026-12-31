@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react'
+import { useLayoutEffect, useState, type FormEvent } from 'react'
+import type { Periodo } from '../App'
 import { CampoValor, Composicao, Resultado, Status } from '../componentes'
 import type { Config, Historico, MesDoc, Operacao, ParametrosInvest, Posicao } from '../dados/tipos'
 import { rendaDoAno } from '../lib/calculos'
@@ -32,15 +33,17 @@ interface Props {
   mes: string
   aoGravar: (caminho: string, dados: object) => void
   aoExcluir: (caminho: string, dados: object, texto: string) => void
+  /** Diz ao topo se a visão aberta depende do mês, do ano ou de nenhum dos dois. */
+  aoPeriodo: (p: Periodo) => void
 }
 
 type Visao = 'painel' | 'posicoes' | 'compras' | 'historico' | 'imposto'
-const VISOES: { id: Visao; nome: string }[] = [
-  { id: 'painel', nome: 'Painel' },
-  { id: 'posicoes', nome: 'Posições' },
-  { id: 'compras', nome: 'Compras' },
-  { id: 'historico', nome: 'Histórico' },
-  { id: 'imposto', nome: 'IR' },
+const VISOES: { id: Visao; nome: string; periodo: Periodo }[] = [
+  { id: 'painel', nome: 'Painel', periodo: 'nenhum' },
+  { id: 'posicoes', nome: 'Posições', periodo: 'nenhum' },
+  { id: 'compras', nome: 'Compras', periodo: 'ano' },
+  { id: 'historico', nome: 'Histórico', periodo: 'mes' },
+  { id: 'imposto', nome: 'IR', periodo: 'ano' },
 ]
 
 const NOME_DA_OPERACAO: Record<Operacao['tipo'], string> = { compra: 'Compra', venda: 'Venda', dividendo: 'Dividendo', jcp: 'JCP' }
@@ -48,6 +51,8 @@ const ehProvento = (tipo: Operacao['tipo']) => tipo === 'dividendo' || tipo === 
 
 export function Investimentos(props: Props) {
   const [visao, setVisao] = useState<Visao>('painel')
+  const { aoPeriodo } = props
+  useLayoutEffect(() => aoPeriodo(VISOES.find((v) => v.id === visao)!.periodo), [visao, aoPeriodo])
   const inv = props.config?.investimentos
   if (!inv)
     return (

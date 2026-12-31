@@ -1,4 +1,4 @@
-# Especificação do app Finanças (versão 1.14.0)
+# Especificação do app Finanças (versão 1.15.0)
 
 > **Para quem vai ler (pessoa ou LLM).** Este documento descreve o app inteiro com detalhe suficiente para recriá-lo: as tecnologias, o formato dos dados, as regras de cálculo, as telas, os botões e o visual. Ele foi escrito para ser usado junto com um backup do app (`financas-backup-AAAA-MM-DD.json`, baixado em Mais › Dados). O backup traz os dados; este documento explica o que cada campo significa e o que fazer com ele.
 >
@@ -549,7 +549,7 @@ Etiqueta no topo: "Salvo" (verde), "Salvando…" (neutro, há gravação pendent
 
 ```
 ┌──────────── topo ────────────┐
-│  ‹  Novembro de 2026  ›      │   seletor de mês (vale para o app inteiro)
+│  ‹  Novembro de 2026  ›      │   seletor de mês ou de ano (depende da tela)
 │  👁  ↶  ↷   [Salvo]          │   olho, desfazer, refazer, etiqueta de sincronização
 ├──────────────────────────────┤
 │  conteúdo da aba             │
@@ -561,7 +561,7 @@ Etiqueta no topo: "Salvo" (verde), "Salvando…" (neutro, há gravação pendent
 
 - **Navegação**: 4 abas + botão central redondo "Lançar" (ícone +) entre Gastos e Investimentos. No celular, barra fixa no rodapé com ícone acima do nome; no computador (≥ 900 px), barra lateral fixa à esquerda (14 rem) com o nome "Finanças" no alto e os botões em linha (ícone à esquerda do nome). Aba ativa em cor de destaque.
 - Ícones (SVG 24×24, traço, sem preenchimento): Início = casa (`M4 11 12 4l8 7v9h-5v-6H9v6H4z`); Gastos = três linhas (`M5 6h14M5 12h14M5 18h9`); Investimentos = barras (`M4 19h16M7 16v-5M12 16V6M17 16v-8`); Mais = três pontos; Lançar = `M12 5v14M5 12h14`; olho = `M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z` + círculo r=3 (riscado com `M4 4l16 16` quando oculto); desfazer = `M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3`; refazer = `m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3`.
-- **Mês selecionado** começa no mês de hoje. O ano de todas as telas é o ano desse mês.
+- **Mês selecionado** começa no mês de hoje e é um só para o app; o ano de todas as telas é o ano desse mês. O topo mostra só o que a tela aberta usa: setas de **mês** em Início, Gastos (Lançamentos e Mês) e Investimentos › Histórico; setas de **ano** (andam 12 meses e mostram só "2026") em Gastos › Ano, Investimentos › Compras e IR e Mais › Viagens; **sem setas**, só com o nome da área, em Investimentos › Painel e Posições e nas demais seções de Mais.
 - **Abas internas** (Gastos, Investimentos, Mais) são uma barra de "pílulas" segmentada; a selecionada tem fundo mais claro, texto em destaque e um sublinhado de 2 px na cor de destaque.
 - Mensagens de estado vazio: "Nenhum gasto em {mês}" + "Use o botão Lançar para registrar o primeiro."; sem config: "Faltam as metas e as contas" / "Importe a carga inicial em Mais para preencher esta tela."; sem investimentos: "Faltam as metas dos investimentos".
 

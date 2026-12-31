@@ -23,7 +23,8 @@ const GUIA: Capitulo[] = [
           '- Gastos: os lançamentos, o fechamento do mês e a visão do ano.',
           '- Investimentos: painel, posições, compras e histórico.',
           '- Mais: viagens, metas, listas, dados, conta e este guia.',
-          'O mês no topo vale para o app inteiro. Use as setas para trocar de mês; o ano das telas acompanha o mês escolhido.',
+          'As setas no topo trocam o período da tela aberta: o mês no Início, em Gastos e no Histórico; o ano em Gastos › Ano, Compras, IR e Viagens. Telas que mostram a situação de hoje, como Painel e Posições, não têm as setas.',
+          'O mês escolhido continua valendo quando você troca de tela.',
         ],
       },
       {

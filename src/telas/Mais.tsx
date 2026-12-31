@@ -1,4 +1,5 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react'
+import { useLayoutEffect, useState, type ChangeEvent, type FormEvent } from 'react'
+import type { Periodo } from '../App'
 import { Resultado } from '../componentes'
 import type { Config, DocParaImportar, Lista, Posicao, Viagem } from '../dados/tipos'
 import { exportarBackup, exportarExcel } from '../lib/exportar'
@@ -28,6 +29,8 @@ interface Props {
   config: Config | null
   listas: Lista[]
   aoLerTudo: () => Promise<DocParaImportar[]>
+  /** Só Viagens depende do período: a lista é por ano. */
+  aoPeriodo: (p: Periodo) => void
 }
 
 type Secao = 'viagens' | 'metas' | 'listas' | 'dados' | 'conta' | 'guia'
@@ -42,6 +45,8 @@ const SECOES: { id: Secao; nome: string }[] = [
 
 export function Mais(props: Props) {
   const [secao, setSecao] = useState<Secao>('viagens')
+  const { aoPeriodo } = props
+  useLayoutEffect(() => aoPeriodo(secao === 'viagens' ? 'ano' : 'nenhum'), [secao, aoPeriodo])
 
   return (
     <div className="mais">

@@ -120,6 +120,17 @@ main {
   text-align: center;
 }
 
+/* Sem setas, o título ocupa o mesmo espaço do seletor, para o topo não pular entre as abas no celular. */
+.sem-periodo {
+  min-width: 15.25rem;
+  min-height: 2.75rem;
+  margin-left: 0;
+}
+
+.sem-periodo h1 {
+  text-align: left;
+}
+
 .seletor-mes h1::first-letter {
   text-transform: uppercase;
 }

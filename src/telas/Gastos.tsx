@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
+import type { Periodo } from '../App'
 import type { Config, Lancamento, MesDoc } from '../dados/tipos'
 import { nomeDaCategoria } from '../lib/categorias'
 import { diaMes, nomeDoMes } from '../lib/datas'
@@ -19,6 +20,8 @@ interface Props {
   aoAbrir: (l: Lancamento) => void
   aoGravarMes: (mes: MesDoc) => void
   aoLancarCartao: (valor: number) => void
+  /** Diz ao topo se a visão aberta troca de mês ou de ano. */
+  aoPeriodo: (p: Periodo) => void
 }
 
 type Visao = 'lancamentos' | 'mes' | 'ano'
@@ -30,7 +33,8 @@ const VISOES: { id: Visao; nome: string }[] = [
 
 export function Gastos(props: Props) {
   const [visao, setVisao] = useState<Visao>('lancamentos')
-  const { itens, mes, config } = props
+  const { itens, mes, config, aoPeriodo } = props
+  useLayoutEffect(() => aoPeriodo(visao === 'ano' ? 'ano' : 'mes'), [visao, aoPeriodo])
   if (!itens) return <p className="abrindo">Carregando os gastos…</p>
 
   const semConfig = (
